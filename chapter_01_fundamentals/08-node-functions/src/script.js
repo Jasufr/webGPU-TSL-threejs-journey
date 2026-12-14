@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { TransformControls } from 'three/addons/controls/TransformControls.js'
 import { Inspector } from 'three/addons/inspector/Inspector.js'
-import { uv } from 'three/tsl'
+import { and, bool, Discard, float, Fn, If, int, lessThanEqual, Loop, not, uv, vec2, vec3 } from 'three/tsl'
 
 /**
  * Base
@@ -82,6 +82,71 @@ renderer.inspector = new Inspector()
 
     const material = new THREE.MeshStandardNodeMaterial({ map: uvChecker, transparent: true, side: THREE.DoubleSide })
 
+    const circles = Fn(({
+        coordinates = uv(),
+        center = vec2(0.5),
+        radius = float(0.25),
+        thickness = float(0.02),
+        inverted = bool(false),
+        discarded = bool(false),
+        count = int(5),
+        span = float(0.1)
+    }) => {
+        const lines = float(0)
+
+        Loop({start: 0, end: count, type: 'float', condition: '<', name: 'i'}, ({i}) => {
+            lines.addAssign(circle({
+                coordinates,
+                center,
+                radius: radius.add(i.mul(span)),
+                thickness,
+                inverted: bool(false),
+                discarded: bool(false)
+            }))
+        })
+
+        If(inverted, () => {
+            lines.assign(lines.oneMinus())
+        })
+
+        Discard(lines.lessThanEqual(0).and(discarded))
+        
+        return lines
+    })
+    
+    const circle = Fn(({
+        coordinates = uv(),
+        center = vec2(0.5),
+        radius = float(0.25),
+        thickness = float(0.02),
+        inverted = bool(false),
+        discarded = bool(false)
+    }) => {
+        const distanceToCenter = coordinates.distance(center)
+        const lineSDF = distanceToCenter.sub(radius)
+        const line = lineSDF.abs().step(thickness.div(2))
+
+        If(not(inverted), () => {
+            line.assign(line.oneMinus())
+        })
+
+        Discard(line.lessThanEqual(0).and(discarded))
+
+        return line
+    }, {
+        coordinates: 'vec2',
+        center: 'vec2',
+        radius: 'float',
+        thickness: 'float',
+        inverted: 'bool',
+        discarded: 'bool',
+        return: 'float'
+    })    
+    
+    material.colorNode = vec3(
+        circles({radius: float(0.075)}).toVar('circlesOutput')
+    )
+
     const fade = uv().sub(0.5).length().smoothstep(0.5, 0.2)
     material.opacityNode = fade
 
@@ -89,6 +154,10 @@ renderer.inspector = new Inspector()
     mesh.rotation.x = - Math.PI * 0.5
     mesh.receiveShadow = true
     scene.add(mesh)
+
+    const program = await renderer.debug.getShaderAsync(scene, camera, mesh)
+
+    console.log(program.fragmentShader)
 }
 
 /**
