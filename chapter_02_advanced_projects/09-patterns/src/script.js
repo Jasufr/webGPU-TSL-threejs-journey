@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { Inspector } from 'three/addons/inspector/Inspector.js'
-import { uv } from 'three/tsl'
+import { add, atan, checker, PI, TWO_PI, uv, vec2, vec3 } from 'three/tsl'
 
 /**
  * Base
@@ -92,6 +92,34 @@ const geometry = new THREE.PlaneGeometry(2, 2, 1, 1)
 
 // Material
 const material = new THREE.MeshBasicNodeMaterial()
+
+// Pattern 1
+material.colorNode = vec3(uv().x, uv().y, 1)
+
+// Pattern 2
+material.colorNode = vec3(uv().x)
+
+// Pattern 3
+material.colorNode = vec3(uv().x.mul(10).fract())
+
+// Pattern 4
+// material.colorNode = vec3(
+//     add(
+//         uv().x.mul(10).fract().step(0.5),
+//         uv().y.mul(10).fract().step(0.5)
+//     ).sub(1).abs()
+// )
+material.colorNode = vec3(checker(uv().mul(10)).oneMinus())
+
+// Pattern 5
+// material.colorNode = vec3(uv().distance(vec2(0.5)))
+material.colorNode = vec3(uv().sub(vec2(0.5)).length())
+
+// Pattern 6
+const polarUv = uv().sub(0.5)
+const angle = atan(polarUv.x, polarUv.y)
+// material.colorNode = vec3(angle.add(PI).div(TWO_PI))
+material.colorNode = vec3(angle.remap(PI.negate(), PI, 0, 1))
 
 // Mesh
 const mesh = new THREE.Mesh(geometry, material)
